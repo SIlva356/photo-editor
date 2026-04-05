@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PhotoEditor Pro - Editor de Imagens</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        .canvas-container {
+            flex: 1;
+            position: relative;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #canvas {
+            max-width: 90%;
+            max-height: 90%;
+            border: 2px solid #333;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            cursor: crosshair;
+        }
+
+        .toolbar {
+            width: 300px;
+            background: rgba(255,255,255,0.95);
+            backdrop-filter: blur(20px);
+            padding: 20px;
+            overflow-y: auto;
+            box-shadow: -5px 0 20px rgba(0,0,0,0.3);
+        }
+
+        .tool-section {
+            margin-bottom: 25px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .tool-section:last-child {
+            border-bottom: none;
+        }
+
+        h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            margin: 5px 0;
+            border: none;
+            border-radius: 8px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102,126,234,0.4);
+        }
+
+        button.active {
+            background: linear-gradient(45deg, #ff6b6b, #ee5a24);
+        }
+
+        input[type="range"] {
+            width: 100%;
+            margin: 10px 0;
+            height: 6px;
+            border-radius: 3px;
+            background: #ddd;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            cursor: pointer;
+        }
+
+        input[type="color"] {
+            width: 100%;
+            height: 40px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .filter-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .filter-btn {
+            padding: 8px;
+            font-size: 12px;
+            background: #f8f9fa;
+            color: #333;
+            border: 1px solid #dee2e6;
+        }
+
+        .filter-btn.active {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        #upload {
+            display: none;
+        }
+
+        .upload-area {
+            border: 2px dashed #667eea;
+            border-radius: 10px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+
+        .upload-area:hover {
+            background: rgba(102,126,234,0.1);
+        }
+
+        .upload-area.dragover {
+            background: rgba(102,126,234,0.2);
+            border-color: #764ba2;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="canvas-container">
+            <canvas id="canvas"></canvas>
+        </div>
+        
+        <div class="toolbar">
+            <div class="upload-area" onclick="document.getElementById('upload').click()">
+                <div style="font-size: 48px; margin-bottom: 10px;">📷</div>
+                <h3>Arraste ou clique para carregar imagem</h3>
+                <p>Suporta JPG, PNG, WebP</p>
+                <input type="file" id="upload" accept="image/*">
+            </div>
+
+            <div class="tool-section">
+                <h3>Ferramentas</h3>
+                <button id="undoBtn">↶ Desfazer</button>
+                <button id="resetBtn">🔄 Resetar</button>
+            </div>
+
+            <div class="tool-section">
+                <h3>Filtros Rápidos</h3>
+                <div class="filter-buttons">
+                    <button class="filter-btn" data-filter="original">Original</button>
+                    <button class="filter-btn" data-filter="grayscale">P&B</button>
+                    <button class="filter-btn" data-filter="sepia">Sépia</button>
+                    <button class="filter-btn" data-filter="blur">Desfoque</button>
+                    <button class="filter-btn" data-filter="bright">Brilho</button>
+                    <button class="filter-btn" data-filter="vintage">Vintage</button>
+                </div>
+            </div>
+
+            <div class="tool-section">
+                <h3>Ajustes</h3>
+                <label>Brilho: <span id="brightnessValue">0</span>%</label>
+                <input type="range" id="brightness" min="-100" max="100" value="0">
+                
+                <label>Contraste: <span id="contrastValue">0</span>%</label>
+                <input type="range" id="contrast" min="-100" max="100" value="0">
+                
+                <label>Saturação: <span id="saturationValue">0</span>%</label>
+                <input type="range" id="saturation" min="-100" max="100" value="0">
+                
+                <label>Desfoque: <span id="blurValue">0</span>px</label>
+                <input type="range" id="blur" min="0" max="20" value="0">
+            </div>
+
+            <div class="tool-section">
+                <h3>Texto</h3>
+                <input type="color" id="textColor" value="#ffffff">
+                <input type="text" id="textInput" placeholder="Digite o texto..." style="width:100%; padding:10px; margin:10px 0; border:1px solid #ddd; border-radius:5px;">
+                <button id="addTextBtn">➕ Adicionar Texto</button>
+            </div>
+
+            <div class="tool-section">
+                <h3>Exportar</h3>
+                <button id="downloadBtn">💾 Baixar Imagem</button>
+                <button id="shareBtn">📤 Compartilhar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class PhotoEditor {
+            constructor() {
+                this.canvas = document.getElementById('canvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.originalImage = null;
+                this.currentImageData = null;
+                this.history = [];
+                this.textLayers = [];
+                this.isDragging = false;
+                this.selectedText = null;
+                
+                this.init();
+            }
+
+            init() {
+                this.setupEvents();
+                this.updateCanvasSize();
+            }
+
+            setupEvents() {
+                // Upload
+                const upload = document.getElementById('upload');
+                const uploadArea = document.querySelector('.upload-area');
+                
+                upload.addEventListener('change', (e) => this.loadImage(e.target.files[0]));
+                uploadArea.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    uploadArea.classList.add('dragover');
+                });
+                uploadArea.addEventListener('dragleave', () => {
+                    uploadArea.classList.remove('dragover');
+                });
+                uploadArea.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    uploadArea.classList.remove('dragover');
+                    this.loadImage(e.dataTransfer.files[0]);
+                });
+
+                // Sliders
+                ['brightness', 'contrast', 'saturation', 'blur'].forEach(id => {
+                    const slider = document.getElementById(id);
+                    const valueSpan = document.getElementById(id + 'Value');
+                    slider.addEventListener('input', (e) => {
+                        valueSpan.textContent = e.target.value;
+                        this.applyFilters();
+                    });
+                });
+
+                // Filters
+                document.querySelectorAll('.filter-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                        e.target.classList.add('active');
+                        this.applyQuickFilter(e.target.dataset.filter);
+                    });
+                });
+
+                // Buttons
+                document.getElementById('undoBtn').addEventListener('click', () => this.undo());
+                document.getElementById('resetBtn').addEventListener('click', () => this.reset());
+                document.getElementById('downloadBtn').addEventListener('click', () => this.download());
+                document.getElementById('shareBtn').addEventListener('click', () => this.share());
+                document.getElementById('addTextBtn').addEventListener('click', () => this.addText());
+
+                // Canvas resize
+                window.addEventListener('resize', () => this.updateCanvasSize());
+            }
+
+            loadImage(file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        this.originalImage = img;
+                        this.saveHistory();
+                        this.updateCanvasSize();
+                        this.drawImage();
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+
+            updateCanvasSize() {
+                const rect = this.canvas.parentElement.getBoundingClientRect();
+                const maxWidth = rect.width * 0.9;
+                const maxHeight = rect.height * 0.9;
+
+                if (this.originalImage) {
+                    const ratio = Math.min(maxWidth / this.originalImage.width, maxHeight / this.originalImage.height);
+                    this.canvas.width = this.originalImage.width * ratio;
+                    this.canvas.height = this.originalImage.height * ratio;
+                } else {
+                    this.canvas.width = 400;
+                    this.canvas.height = 300;
+                }
+            }
+
+            drawImage() {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                
+                if (this.originalImage) {
+                    this.ctx.save();
+                    this.ctx.filter = this.getFilterString();
+                    this.ctx.drawImage(this.originalImage, 0, 0, this.canvas.width, this.canvas.height);
+                    this.ctx.restore();
+                }
+
+                // Draw text layers
+                this.textLayers.forEach(textLayer => {
+                    this.ctx.save();
+                    this.ctx.fillStyle = textLayer.color;
+                    this.ctx.font = `${textLayer.size}px Arial`;
+                    this.ctx.textAlign = 'center';
+                    this.ctx.textBaseline = 'middle';
+                    this.ctx.fillText(textLayer.text, textLayer.x, textLayer.y);
+                    this.ctx.restore();
+                });
+            }
+
+            getFilterString() {
+                const brightness = document.getElementById('brightness').value;
+                const contrast = document.getElementById('contrast').value;
+                const saturation = document.getElementById('saturation').value;
+                const blur = document.getElementById('blur').value;
+
+                return `brightness(${100 + parseInt(brightness)}%) contrast(${100 + parseInt(contrast)}%) saturate(${100 + parseInt(saturation)}%) blur(${blur}px)`;
+            }
+
+            applyFilters() {
+                if (this.originalImage) {
+                    this.drawImage();
+                }
+            }
+
+            applyQuickFilter(filter) {
+                const sliders = {
+                    original: { brightness: 0, contrast: 0, saturation: 100, blur: 0 },
+                    grayscale: { brightness: 0, contrast: 20, saturation: -100, blur: 0 },
+                    sepia: { brightness: 10, contrast: 10, saturation: -50, blur: 0 },
+                    blur: { brightness: 0, contrast: 0, saturation: 100, blur: 5 },
+                    bright: { brightness: 30, contrast: 20, saturation: 120, blur: 0 },
+                    vintage: { brightness: -10, contrast: 30, saturation: -30, blur: 1 }
+                };
+
+                const values = sliders[filter];
+                Object.keys(values).forEach(id => {
+                    document.getElementById(id).value = values[id];
+                    document.getElementById(id + 'Value').textContent = values[id];
+                });
+
+                this.applyFilters();
+            }
+
+            addText() {
+                const text = document.getElementById('textInput').value;
+                if (!text) return;
+
+                const textLayer = {
+                    text: text,
+                    color: document.getElementById('textColor').value,
+                    size: 40,
+                    x: this.canvas.width / 2,
+                    y: this.canvas.height / 2
+                };
+
+                this.textLayers.push(textLayer);
+                document.getElementById('textInput').value = '';
+                this.drawImage();
+            }
+
+            saveHistory() {
+                this.history.push(this.canvas.toDataURL());
+                if (this.history.length > 20) {
+                    this.history.shift();
+                }
+            }
+
+            undo() {
+                if (this.history.length > 0) {
+                    const img = new Image();
+                    img.onload = () => {
+                        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                        this.ctx.drawImage(img, 0, 0);
+                    };
+                    img.src = this.history.pop();
+                }
+            }
+
+            reset() {
+                this.history = [];
+                this.textLayers = [];
+                document.querySelectorAll('input[type="range"]').forEach(slider => {
+                    slider.value = 0;
+                    document.getElementById(slider.id + 'Value').textContent = 0;
+                });
+                document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+                if (this.originalImage) {
+                    this.drawImage();
+                }
+            }
+
+            download() {
+                const link = document.createElement('a');
+                link.download = 'minha-edicao.png';
+                link.href = this.canvas.toDataURL();
+                link.click();
+            }
+
+            async share() {
+                try {
+                    if (navigator.share) {
+                        await navigator.share({
+                            title: 'Minha Edição - PhotoEditor Pro',
+                            text: 'Confira minha edição incrível!',
+                            files: [new File([this.canvas.toDataURL('image/png')], 'edicao.png', { type: 'image/png' })]
+                        });
+                    } else {
+                        this.download();
+                    }
+                } catch (err) {
+                    this.download();
+                }
+            }
+        }
+
+        // Initialize app
+        const editor = new PhotoEditor();
+    </script>
+</body>
+</html>
